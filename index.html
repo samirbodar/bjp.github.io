@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>પોસ્ટર મેકર ૨</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+    font-family: 'Segoe UI', sans-serif;
+    background: linear-gradient(135deg, #ff9933 0%, #fff 50%, #138808 100%);
+    min-height: 100vh;
+    display: flex; align-items: flex-start; justify-content: center;
+    padding: 16px;
+}
+.wrapper {
+    max-width: 520px; width: 100%;
+    background: white; border-radius: 24px; overflow: hidden;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+}
+
+/* Canvas container – used for click-to-find mode */
+.canvas-wrap { position: relative; width: 100%; }
+canvas { width: 100%; height: auto; display: block; cursor: crosshair; }
+#loadingMsg {
+    padding: 50px; text-align: center;
+    color: #ff9933; font-weight: bold; font-size: 16px;
+}
+
+/* Crosshair overlay dot */
+#crosshair {
+    position: absolute; width: 14px; height: 14px;
+    border-radius: 50%; background: rgba(255,50,50,0.85);
+    border: 2px solid white; pointer-events: none;
+    transform: translate(-50%, -50%);
+    display: none; box-shadow: 0 0 0 2px red;
+}
+
+.controls { padding: 18px 16px; background: #fffaf5; border-top: 3px solid #ff9933; }
+.controls h2 { font-size: 16px; color: #222; margin-bottom: 12px; text-align: center; }
+
+/* Mode toggle */
+.mode-bar {
+    display: flex; gap: 8px; margin-bottom: 14px;
+}
+.mode-btn {
+    flex: 1; padding: 9px 6px; border: 2px solid #ff9933;
+    border-radius: 8px; background: white; color: #c06000;
+    font-weight: 700; font-size: 12px; cursor: pointer;
+    transition: all 0.15s;
+}
+.mode-btn.active { background: #ff9933; color: white; }
+
+/* Coordinate display */
+#coordBox {
+    background: #fff3e0; border: 1.5px solid #ffb74d;
+    border-radius: 8px; padding: 8px 12px; margin-bottom: 12px;
+    font-size: 12px; color: #7b3800; display: none;
+    text-align: center; line-height: 1.6;
+}
+
+.section {
+    background: #fff8f0; border: 1.5px solid #ffd199;
+    border-radius: 12px; padding: 14px 14px 10px; margin-bottom: 12px;
+}
+.section-title {
+    font-size: 12px; font-weight: 800; color: #c06000;
+    margin-bottom: 10px; text-transform: uppercase; letter-spacing: 0.5px;
+}
+.slider-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+.slider-row label { font-size: 12px; color: #555; min-width: 65px; }
+.slider-row input[type=range] { flex: 1; accent-color: #ff9933; cursor: pointer; }
+.slider-val { font-size: 12px; font-weight: 700; color: #ff6600; min-width: 34px; text-align: right; }
+
+input[type="text"] {
+    width: 100%; padding: 11px 13px;
+    border: 2px solid #ff9933; border-radius: 10px;
+    font-size: 15px; outline: none; margin-bottom: 8px;
+    transition: border-color 0.2s;
+}
+input[type="text"]:focus { border-color: #e67e00; }
+
+.btn-upload {
+    width: 100%; background: linear-gradient(135deg, #ff9933, #e67e00);
+    color: white; padding: 12px; font-size: 14px; font-weight: 700;
+    border-radius: 10px; border: none; cursor: pointer; margin-bottom: 6px;
+    box-shadow: 0 3px 10px rgba(255,153,51,0.35); transition: transform 0.15s;
+}
+.btn-upload:hover { transform: translateY(-1px); }
+.btn-download {
+    width: 100%; background: linear-gradient(135deg, #138808, #0c6605);
+    color: white; padding: 15px; font-size: 16px; font-weight: 700;
+    border-radius: 10px; border: none; cursor: pointer; margin-top: 4px;
+    box-shadow: 0 4px 14px rgba(19,136,8,0.35); transition: transform 0.15s;
+}
+.btn-download:hover { transform: translateY(-1px); }
+.photo-status { font-size: 12px; color: #888; text-align: center; margin-top: 4px; }
+
+/* Apply-position buttons */
+.apply-btns { display: flex; gap: 6px; margin-top: 6px; }
+.apply-btn {
+    flex: 1; padding: 7px 4px; border-radius: 8px; border: none;
+    font-size: 11px; font-weight: 700; cursor: pointer; transition: 0.15s;
+}
+.apply-photo { background: #ffe0b2; color: #7b3800; }
+.apply-name  { background: #c8e6c9; color: #1b5e20; }
+.apply-btn:hover { opacity: 0.8; }
+</style>
+</head>
+<body>
+<div class="wrapper">
+    <div id="loadingMsg">⏳ પોસ્ટર લોડ થઈ રહ્યો છે...</div>
+    <div class="canvas-wrap">
+        <canvas id="posterCanvas" style="display:none"></canvas>
+        <div id="crosshair"></div>
+    </div>
+
+    <div class="controls">
+        <h2>🪷 પોસ્ટર મેકર</h2>
+
+        <!-- Mode toggle -->
+        <div class="mode-bar">
+            <button class="mode-btn active" id="btnEdit" onclick="setMode('edit')">✏️ Edit Mode</button>
+            <button class="mode-btn"         id="btnFind" onclick="setMode('find')">🎯 Position Finder</button>
+        </div>
+
+        <!-- Coordinate display (finder mode) -->
+        <div id="coordBox">
+            <b>ક્લિક કરેલ સ્થાન:</b><br>
+            X: <b id="cX">–</b>% &nbsp;|&nbsp; Y: <b id="cY">–</b>%<br>
+            <span style="font-size:11px;color:#a05000">નીચેના buttons થી Photo અથવા Name position set કરો</span>
+            <div class="apply-btns">
+                <button class="apply-btn apply-photo" onclick="applyToPhoto()">📸 Photo ને set કરો</button>
+                <button class="apply-btn apply-name"  onclick="applyToName()">✍️ Name ને set કરો</button>
+            </div>
+        </div>
+
+        <!-- PHOTO SECTION -->
+        <div class="section">
+            <div class="section-title">📸 ફોટો સેટિંગ</div>
+            <button class="btn-upload" onclick="document.getElementById('imgInput').click()">📸 ફોટો પસંદ કરો</button>
+            <input type="file" id="imgInput" style="display:none" accept="image/*" onchange="handleImage(event)">
+            <p class="photo-status" id="photoStatus">કોઈ ફોટો પસંદ નથી</p>
+            <div style="margin-top:10px">
+                <div class="slider-row">
+                    <label>↔ આજુ બાજુ</label>
+                    <input type="range" id="photoX" min="0" max="100" value="73" step="0.5" oninput="sync('photoX','vPX');drawCanvas()">
+                    <span class="slider-val" id="vPX">73</span>
+                </div>
+                <div class="slider-row">
+                    <label>↕ ઉપર નીચે</label>
+                    <input type="range" id="photoY" min="0" max="100" value="80" step="0.5" oninput="sync('photoY','vPY');drawCanvas()">
+                    <span class="slider-val" id="vPY">80</span>
+                </div>
+                <div class="slider-row">
+                    <label>⭕ ફોટો સાઈઝ</label>
+                    <input type="range" id="photoR" min="1" max="35" value="11" step="0.5" oninput="sync('photoR','vPR');drawCanvas()">
+                    <span class="slider-val" id="vPR">11</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- NAME SECTION -->
+        <div class="section">
+            <div class="section-title">✍️ નામ સેટિંગ</div>
+            <input type="text" id="nameInput" placeholder="તમારું નામ..." oninput="drawCanvas()">
+            <div class="slider-row">
+                <label>↔ આજુ બાજુ</label>
+                <input type="range" id="nameX" min="0" max="100" value="76" step="0.5" oninput="sync('nameX','vNX');drawCanvas()">
+                <span class="slider-val" id="vNX">76</span>
+            </div>
+            <div class="slider-row">
+                <label>↕ ઉપર નીચે</label>
+                <input type="range" id="nameY" min="0" max="100" value="93" step="0.5" oninput="sync('nameY','vNY');drawCanvas()">
+                <span class="slider-val" id="vNY">93</span>
+            </div>
+            <div class="slider-row">
+                <label>🔤 નામ સાઈઝ</label>
+                <input type="range" id="nameSize" min="1" max="10" value="4" step="0.1" oninput="sync('nameSize','vNS');drawCanvas()">
+                <span class="slider-val" id="vNS">4</span>
+            </div>
+        </div>
+
+        <button class="btn-download" onclick="downloadPoster()">📥 પોસ્ટર ડાઉનલોડ કરો</button>
+    </div>
+</div>
+
+<script>
+const canvas = document.getElementById('posterCanvas');
+const ctx = canvas.getContext('2d');
+const crosshair = document.getElementById('crosshair');
+let userImg = null;
+let mode = 'edit'; // 'edit' | 'find'
+let lastClickPct = null;
+
+const TEMPLATE_URL = 'https://plain-apac-prod-public.komododecks.com/202604/20/eN3jbj7icUs84dvB71Ol/image.jpg';
+const templateImg = new Image();
+templateImg.crossOrigin = 'anonymous';
+templateImg.src = TEMPLATE_URL;
+templateImg.onload = () => {
+    document.getElementById('loadingMsg').style.display = 'none';
+    canvas.style.display = 'block';
+    canvas.width  = templateImg.naturalWidth;
+    canvas.height = templateImg.naturalHeight;
+    drawCanvas();
+};
+templateImg.onerror = () => {
+    document.getElementById('loadingMsg').innerHTML = '❌ ઇમેજ લોડ ન થઈ. ઇન્ટરનેટ તપાસો.';
+};
+
+/* ── Mode switching ── */
+function setMode(m) {
+    mode = m;
+    document.getElementById('btnEdit').classList.toggle('active', m === 'edit');
+    document.getElementById('btnFind').classList.toggle('active', m === 'find');
+    document.getElementById('coordBox').style.display = m === 'find' ? 'block' : 'none';
+    canvas.style.cursor = m === 'find' ? 'crosshair' : 'default';
+    crosshair.style.display = 'none';
+}
+
+/* ── Canvas click (position finder) ── */
+canvas.addEventListener('click', e => {
+    if (mode !== 'find') return;
+    const rect = canvas.getBoundingClientRect();
+    const scaleX = canvas.width  / rect.width;
+    const scaleY = canvas.height / rect.height;
+    const px = (e.clientX - rect.left) * scaleX;
+    const py = (e.clientY - rect.top)  * scaleY;
+    const pctX = +(px / canvas.width  * 100).toFixed(1);
+    const pctY = +(py / canvas.height * 100).toFixed(1);
+    lastClickPct = { x: pctX, y: pctY };
+
+    // Show crosshair dot on canvas-wrap
+    const dotX = (px / canvas.width)  * rect.width;
+    const dotY = (py / canvas.height) * rect.height;
+    crosshair.style.left = dotX + 'px';
+    crosshair.style.top  = dotY + 'px';
+    crosshair.style.display = 'block';
+
+    document.getElementById('cX').textContent = pctX;
+    document.getElementById('cY').textContent = pctY;
+});
+
+function applyToPhoto() {
+    if (!lastClickPct) return;
+    setSlider('photoX', 'vPX', lastClickPct.x);
+    setSlider('photoY', 'vPY', lastClickPct.y);
+    drawCanvas();
+}
+function applyToName() {
+    if (!lastClickPct) return;
+    setSlider('nameX', 'vNX', lastClickPct.x);
+    setSlider('nameY', 'vNY', lastClickPct.y);
+    drawCanvas();
+}
+function setSlider(id, valId, val) {
+    document.getElementById(id).value = val;
+    document.getElementById(valId).textContent = val;
+}
+
+/* ── Helpers ── */
+function sync(sliderId, valId) {
+    document.getElementById(valId).textContent = document.getElementById(sliderId).value;
+}
+function v(id) { return parseFloat(document.getElementById(id).value); }
+
+function handleImage(e) {
+    const file = e.target.files[0]; if (!file) return;
+    document.getElementById('photoStatus').textContent = '✅ ' + file.name;
+    const reader = new FileReader();
+    reader.onload = ev => {
+        userImg = new Image();
+        userImg.onload = drawCanvas;
+        userImg.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+}
+
+/* ── Main draw ── */
+function drawCanvas() {
+    if (!templateImg.complete || !templateImg.naturalWidth) return;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(templateImg, 0, 0);
+    const W = canvas.width, H = canvas.height;
+
+    // Photo circle
+    if (userImg) {
+        const cx = W * (v('photoX') / 100);
+        const cy = H * (v('photoY') / 100);
+        const r  = W * (v('photoR') / 100);
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.clip();
+        const ia = userImg.naturalWidth / userImg.naturalHeight;
+        let sw = r * 2, sh = r * 2;
+        if (ia > 1) sw = sh * ia; else sh = sw / ia;
+        ctx.drawImage(userImg, cx - sw / 2, cy - sh / 2, sw, sh);
+        ctx.restore();
+    }
+
+    // Name text
+    const name = document.getElementById('nameInput').value.trim();
+    if (name) {
+        const fontSize = Math.round(W * (v('nameSize') / 100));
+        ctx.font = `bold ${fontSize}px Arial`;
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(name, W * (v('nameX') / 100), H * (v('nameY') / 100));
+    }
+}
+
+/* ── Download ── */
+function downloadPoster() {
+    try {
+        const a = document.createElement('a');
+        a.download = 'Poster_' + (document.getElementById('nameInput').value || 'output') + '.png';
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+    } catch(e) { alert('Error: ' + e.message); }
+}
+</script>
+</body>
+</html>
